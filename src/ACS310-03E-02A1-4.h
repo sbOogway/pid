@@ -1,0 +1,1 @@
+static const int frequencyAddress = 0x4444;
