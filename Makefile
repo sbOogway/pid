@@ -1,44 +1,28 @@
-# Simple Makefile for the pid project
+# Compiler
+CC = gcc
+# Compiler flags
+CFLAGS = -Wall -g
+# Source files
+# SRC = main.c file1.c file2.c
+SRC = $(wildcard src/*.c src/lib/*.c)
+# Object files
+OBJ = $(SRC:.c=.o)
+# Target executable
+TARGET = pid
 
-CC ?= gcc
-TARGET ?= pid
-PREFIX ?= /usr/local
-BUILD_DIR ?= build
+# Default rule
+all: $(TARGET)
 
-SRCS := $(wildcard src/*.c src/lib/*.c)
-OBJS := $(patsubst %.c,$(BUILD_DIR)/%.o,$(SRCS))
+# Linking the object files to create the executable
+$(TARGET): $(OBJ)
+	$(CC) $(OBJ) -o $(TARGET)
 
-CFLAGS += -Wall -Wextra -std=gnu11
-LDFLAGS ?=
+# Compiling source files to object files
+%.o: %.c
+	$(CC) $(CFLAGS) -c $< -o $@
 
-ifdef DEBUG
-CFLAGS += -g -O0 -DDEBUG
-else
-CFLAGS += -O2
-endif
-
-all: $(BUILD_DIR)/$(TARGET)
-
-$(BUILD_DIR):
-	mkdir -p $(BUILD_DIR)
-
-$(BUILD_DIR)/$(TARGET): $(OBJS)
-	$(CC) $(LDFLAGS) -o $@ $^
-
-$(BUILD_DIR)/%.o: %.c
-	mkdir -p $(dir $@)
-	$(CC) $(CFLAGS) -c -o $@ $<
-
+# Clean rule
 clean:
-	$(RM) -rf $(BUILD_DIR)
+	rm -f $(OBJ) $(TARGET)
 
-distclean: clean
-
-install: $(BUILD_DIR)/$(TARGET)
-	install -d $(PREFIX)/bin
-	install -m 0755 $(BUILD_DIR)/$(TARGET) $(PREFIX)/bin/$(TARGET)
-
-uninstall:
-	rm -f $(PREFIX)/bin/$(TARGET)
-
-.PHONY: all clean distclean install uninstall
+.PHONY: all clean
