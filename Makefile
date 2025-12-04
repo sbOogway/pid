@@ -1,5 +1,5 @@
 # Compiler
-CC = gcc
+CC = $(CC)
 # Compiler flags
 CFLAGS = -Wall -g
 # Source files
