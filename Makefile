@@ -1,10 +1,10 @@
 # Compiler
-CC = $(CC)
+CC = cc
 # Compiler flags
 CFLAGS = -Wall -g
 # Source files
 # SRC = main.c file1.c file2.c
-SRC = $(wildcard src/*.c src/lib/*.c)
+SRC = $(wildcard src/*.c src/lib/*.c src/lib/devices/*.c)
 # Object files
 OBJ = $(SRC:.c=.o)
 # Target executable
