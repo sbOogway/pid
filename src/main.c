@@ -30,6 +30,15 @@ char *get_type_by_id(uint8_t id)
     }
 }
 
+typedef struct
+{
+    char id[16];
+    int16_t temperature;
+    uint8_t uint_id[OW_ROMCODE_SIZE];
+} sensor;
+
+int sensors_count = 0;
+
 int main()
 {
     char *serial_port = "/dev/ttyUSB0";
@@ -37,10 +46,10 @@ int main()
 
     clock_gettime(CLOCK_MONOTONIC, &timer);
 
-    printf("%ld\n", timer.tv_nsec);
-    printf("%ld\n", timer.tv_sec);
+    // printf("%ld\n", timer.tv_nsec);
+    // printf("%ld\n", timer.tv_sec);
 
-    printf("%d\n", frequencyAddress);
+    // printf("%d\n", frequencyAddress);
 
     PIDControl *PIDControl = malloc(sizeof(PIDControl));
 
@@ -48,43 +57,69 @@ int main()
 
     uint8_t c = 0, diff = OW_SEARCH_FIRST;
     int16_t temp_dc;
+
     while (diff != OW_LAST_DEVICE)
     {
-        DS18X20_find_sensor(&diff, id);
-        if (diff == OW_ERR_PRESENCE)
-        {
-            puts("All sensors are offline now.\n");
-            ow_finit();
-            return 1;
-        }
-        if (diff == OW_ERR_DATA)
-        {
-            puts("Bus error.\n");
-            ow_finit();
-            return 1;
-        }
-        fprintf(stdout, "Bus %s Device %03u Type 0x%02hx (%s) ID %02hx%02hx%02hx%02hx%02hx%02hx CRC 0x%02hx ",
-                serial_port, c, id[0], get_type_by_id(id[0]), id[6], id[5], id[4], id[3], id[2], id[1], id[7]);
-        fflush(stdout);
-        c++;
+        sensors_count++;
 
-        if (DS18X20_start_meas(DS18X20_POWER_EXTERN, NULL) == DS18X20_OK)
+        DS18X20_find_sensor(&diff, id);
+        printf("%d\n", sensors_count);
+    }
+
+    sensor *sensors = malloc(sizeof(sensor) * sensors_count);
+
+    diff = OW_SEARCH_FIRST;
+    int i = 0;
+    while (diff != OW_LAST_DEVICE)
+    {
+
+        DS18X20_find_sensor(&diff, id);
+
+        sensor s;
+
+        for (int i = 0; i < OW_ROMCODE_SIZE; i++)
         {
-            while (DS18X20_conversion_in_progress() == DS18X20_CONVERTING)
+            s.uint_id[i] = id[i];
+        }
+
+        sprintf(s.id, "%02hx%02hx%02hx%02hx%02hx%02hx%02hx%02hx", id[0], id[1], id[2], id[3], id[4], id[5], id[6], id[7]);
+        s.temperature = 0;
+
+        fprintf(stdout, "%s\n", s.id);
+
+        sensors[i] = s;
+
+        i++;
+    }
+    // exit(1);
+
+    while (1)
+    {
+
+        if (DS18X20_start_meas(DS18X20_POWER_EXTERN, NULL) != DS18X20_OK)
+        {
+            fprintf(stdout, "error in starting measurement\n");
+            fflush(stdout);
+            delay_ms(100);
+            break;
+        }
+        for (int i = 0; i < sensors_count; i++)
+        {
+            sensor s = sensors[i];
+            if (DS18X20_read_decicelsius(s.uint_id, &temp_dc) != DS18X20_OK)
             {
-                delay_ms(1); /* It will take a while */
-            }
-            if (DS18X20_read_decicelsius(id, &temp_dc) == DS18X20_OK)
-            {
-                /* Copied from my MCU code, so no float point */
-                fprintf(stdout, "TEMP %3d.%01d C\n", temp_dc / 10, temp_dc > 0 ? temp_dc % 10 : -temp_dc % 10);
-                // fprintf(stdout, "%d", temp_dc);
+
+                fprintf(stdout, "error in reading sensor %s\n", s);
+                fflush(stdout);
+                delay_ms(100);
                 continue;
             }
+            /* Copied from my MCU code, so no float point */
+            fprintf(stdout, "sensor %s TEMP %3d.%01d C\n", s.id, temp_dc / 10, temp_dc > 0 ? temp_dc % 10 : -temp_dc % 10);
+            fflush(stdout);
         }
+        delay_ms(1000);
     }
-    // puts("Sensors listed.\n");
-
 
 
     PIDInit(PIDControl, 1.0, 1.0, 1.0, 5.0, 1.0, 5.0, AUTOMATIC, DIRECT);
@@ -95,4 +130,5 @@ int main()
 
     ow_finit();
     free(PIDControl);
+    free(sensors);
 }
