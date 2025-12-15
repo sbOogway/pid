@@ -7,6 +7,9 @@
 #include <stdlib.h>
 #include <unistd.h>
 #include <modbus/modbus-rtu.h>
+#include <fcntl.h>
+
+#include <control-common-0.1.0/control-common/control-common.h>
 
 #include "lib/pid_controller.h"
 #include "lib/devices/ACS310-03E-02A1-4.h"
@@ -44,6 +47,8 @@ int main()
     char *serial_port = "/dev/ttyUSB0";
     struct timespec timer;
 
+    const char *current_temperature = "/opt/amel/current-temperature";
+    const char *target_temperature = "/opt/amel/target-temperature";
     clock_gettime(CLOCK_MONOTONIC, &timer);
 
     // printf("%ld\n", timer.tv_nsec);
@@ -62,7 +67,12 @@ int main()
     {
         sensors_count++;
 
-        DS18X20_find_sensor(&diff, id);
+        if (DS18X20_find_sensor(&diff, id) == DS18X20_ERROR)
+        {
+            fprintf(stdout, "error in finding sensor\n");
+            fflush(stdout);
+            return -1;
+        }
         printf("%d\n", sensors_count);
     }
 
@@ -109,7 +119,7 @@ int main()
             if (DS18X20_read_decicelsius(s.uint_id, &temp_dc) != DS18X20_OK)
             {
 
-                fprintf(stdout, "error in reading sensor %s\n", s);
+                fprintf(stdout, "error in reading sensor %s\n", s.uint_id);
                 fflush(stdout);
                 delay_ms(100);
                 continue;
@@ -117,10 +127,23 @@ int main()
             /* Copied from my MCU code, so no float point */
             fprintf(stdout, "sensor %s TEMP %3d.%01d C\n", s.id, temp_dc / 10, temp_dc > 0 ? temp_dc % 10 : -temp_dc % 10);
             fflush(stdout);
+
+            FILE *current_temperature_fd = fopen(current_temperature, "w");
+            // rewind(current_temperature_fd);
+            char buf[8];
+            sprintf(buf, "%d.%01d\n", temp_dc / 10, temp_dc > 0 ? temp_dc % 10 : -temp_dc % 10);
+            // fwrite(buf, strlen(buf), 1, current_temperature_fd);
+            if (fputs(buf, current_temperature_fd) == EOF)
+            {
+                fprintf(stderr, "Error writing to file\n");
+            }
+            fclose(current_temperature_fd);
+
+            // fprintf(current_temperature_fd, "%3d.%01d\n", temp_dc / 10, temp_dc > 0 ? temp_dc % 10 : -temp_dc % 10);
+            // fsync(current_temperature_fd);
         }
         delay_ms(1000);
     }
-
 
     PIDInit(PIDControl, 1.0, 1.0, 1.0, 5.0, 1.0, 5.0, AUTOMATIC, DIRECT);
 

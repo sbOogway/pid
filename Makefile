@@ -10,6 +10,8 @@ OBJ = $(SRC:.c=.o)
 # Target executable
 TARGET = pid
 
+LDLIBS = -lmodbus -lcontrol-common
+
 # Default rule
 all: $(TARGET)
 
@@ -19,7 +21,7 @@ $(TARGET): $(OBJ)
 
 # Compiling source files to object files
 %.o: %.c
-	$(CC) $(CFLAGS) -c $< -o $@
+	$(CC) $(CFLAGS) -c $< -o $@ $(LDLIBS)
 
 # Clean rule
 clean:
