@@ -67,13 +67,12 @@ int main()
     {
         sensors_count++;
 
-        // if (
-        DS18X20_find_sensor(&diff, id);
-        // {
-        //     fprintf(stdout, "error in finding sensor\n");
-        //     fflush(stdout);
-        //     return -1;
-        // }
+        if (DS18X20_find_sensor(&diff, id) == DS18X20_ERROR)
+        {
+            fprintf(stdout, "error in finding sensor\n");
+            fflush(stdout);
+            return -1;
+        }
         printf("%d\n", sensors_count);
     }
 
