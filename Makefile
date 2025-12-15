@@ -11,17 +11,18 @@ OBJ = $(SRC:.c=.o)
 TARGET = pid
 
 LDLIBS = -lmodbus -lcontrol-common
+LDFLAGS = -I/usr/local/lib
 
 # Default rule
 all: $(TARGET)
 
 # Linking the object files to create the executable
 $(TARGET): $(OBJ)
-	$(CC) $(OBJ) -o $(TARGET)
+	$(CC) $(OBJ) -o $(TARGET) $(LDLIBS) 
 
 # Compiling source files to object files
 %.o: %.c
-	$(CC) $(CFLAGS) -c $< -o $@ $(LDLIBS)
+	$(CC) $(CFLAGS) -c $< -o $@ $(LDFLAGS) $(LDLIBS)
 
 # Clean rule
 clean:

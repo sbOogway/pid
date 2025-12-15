@@ -16,6 +16,8 @@
 #include "lib/devices/ds18x20.h"
 #include "lib/onewire.h"
 
+int sensors_count = 0;
+int16_t temp_dc;
 uint8_t id[OW_ROMCODE_SIZE];
 
 char *get_type_by_id(uint8_t id)
@@ -35,20 +37,19 @@ char *get_type_by_id(uint8_t id)
 
 typedef struct
 {
-    char id[16];
+    char id[17];
     int16_t temperature;
     uint8_t uint_id[OW_ROMCODE_SIZE];
+    char file[32];
 } sensor;
 
-int sensors_count = 0;
+
 
 int main()
 {
     char *serial_port = "/dev/ttyUSB0";
     struct timespec timer;
 
-    const char *current_temperature = "/opt/amel/current-temperature";
-    const char *target_temperature = "/opt/amel/target-temperature";
     clock_gettime(CLOCK_MONOTONIC, &timer);
 
     // printf("%ld\n", timer.tv_nsec);
@@ -61,7 +62,7 @@ int main()
     ow_init(serial_port);
 
     uint8_t c = 0, diff = OW_SEARCH_FIRST;
-    int16_t temp_dc;
+    
 
     while (diff != OW_LAST_DEVICE)
     {
@@ -94,6 +95,8 @@ int main()
 
         sprintf(s.id, "%02hx%02hx%02hx%02hx%02hx%02hx%02hx%02hx", id[0], id[1], id[2], id[3], id[4], id[5], id[6], id[7]);
         s.temperature = 0;
+
+        sprintf(s.file, "%s/s%d", CURRENT_TEMPERATURE_FILE, i);
 
         fprintf(stdout, "%s\n", s.id);
 
@@ -128,19 +131,9 @@ int main()
             fprintf(stdout, "sensor %s TEMP %3d.%01d C\n", s.id, temp_dc / 10, temp_dc > 0 ? temp_dc % 10 : -temp_dc % 10);
             fflush(stdout);
 
-            FILE *current_temperature_fd = fopen(current_temperature, "w");
-            // rewind(current_temperature_fd);
-            char buf[8];
-            sprintf(buf, "%d.%01d\n", temp_dc / 10, temp_dc > 0 ? temp_dc % 10 : -temp_dc % 10);
-            // fwrite(buf, strlen(buf), 1, current_temperature_fd);
-            if (fputs(buf, current_temperature_fd) == EOF)
-            {
-                fprintf(stderr, "Error writing to file\n");
-            }
-            fclose(current_temperature_fd);
+            float t = temp_dc / 10;
 
-            // fprintf(current_temperature_fd, "%3d.%01d\n", temp_dc / 10, temp_dc > 0 ? temp_dc % 10 : -temp_dc % 10);
-            // fsync(current_temperature_fd);
+            write_float_to_file(s.file, t);
         }
         delay_ms(1000);
     }
