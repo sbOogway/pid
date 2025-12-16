@@ -9,7 +9,7 @@
 #include <modbus/modbus-rtu.h>
 #include <fcntl.h>
 
-#include <control-common-0.1.0/control-common/control-common.h>
+#include <common-control/common-control.h>
 
 #include "lib/pid_controller.h"
 #include "lib/devices/ACS310-03E-02A1-4.h"
