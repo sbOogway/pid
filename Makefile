@@ -18,7 +18,7 @@ all: $(TARGET)
 
 # Linking the object files to create the executable
 $(TARGET): $(OBJ)
-	$(CC) $(OBJ) -o $(TARGET) $(LDLIBS) 
+	$(CC) $(OBJ) -o $(TARGET) $(LDFLAGS) $(LDLIBS) 
 
 # Compiling source files to object files
 %.o: %.c
