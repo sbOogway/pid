@@ -10,7 +10,7 @@ OBJ = $(SRC:.c=.o)
 # Target executable
 TARGET = pid
 
-LDLIBS = -lmodbus -lcontrol-common
+LDLIBS = -lmodbus -lcommon-control
 LDFLAGS = -I/usr/local/lib
 
 # Default rule
