@@ -47,6 +47,12 @@ typedef struct
 
 int main()
 {
+    log_init();
+
+    log_set_level(LOG_DEBUG);
+
+    log_set_output(LOG_OUTPUT_CONSOLE);
+
     char *serial_port = "/dev/ttyUSB0";
     struct timespec timer;
 
@@ -74,6 +80,8 @@ int main()
 
     write_char_to_file(NUMBER_OF_SENSORS_FILE, sensors_count);
 
+    LOG_INFO("Found %d sensors on the 1-wire bus", sensors_count);
+
     sensor *sensors = malloc(sizeof(sensor) * sensors_count);
 
     diff = OW_SEARCH_FIRST;
@@ -95,7 +103,9 @@ int main()
 
         sprintf(s.file, "%s/s%d", CURRENT_TEMPERATURE_FILE, i);
 
-        fprintf(stdout, "%s\n", s.id);
+        // fprintf(stdout, "%s\n", s.id);
+
+        LOG_INFO("sensor %d id %s", i, s.id);
 
         sensors[i] = s;
 
@@ -108,11 +118,12 @@ int main()
 
         if (DS18X20_start_meas(DS18X20_POWER_EXTERN, NULL) != DS18X20_OK)
         {
-            fprintf(stdout, "error in starting measurement\n");
-            fflush(stdout);
+            LOG_ERROR("error in starting measurement\n");
+            // fflush(stdout);
             delay_ms(100);
             break;
         }
+
         for (int i = 0; i < sensors_count; i++)
         {
             sensor s = sensors[i];
@@ -125,10 +136,14 @@ int main()
                 continue;
             }
             /* Copied from my MCU code, so no float point */
-            fprintf(stdout, "sensor %s TEMP %3d.%01d C\n", s.id, temp_dc / 10, temp_dc > 0 ? temp_dc % 10 : -temp_dc % 10);
-            fflush(stdout);
 
-            float t = temp_dc / 10;
+            LOG_INFO("sensor %s TEMP %3d.%01d C", s.id, temp_dc / 10, temp_dc > 0 ? temp_dc % 10 : -temp_dc % 10);
+            // fflush(stdout);
+            
+            LOG_DEBUG("temp_dc -> %d", temp_dc);
+            float t = temp_dc / 10 + (temp_dc % 10) * 0.1 * sign(temp_dc);
+
+            LOG_DEBUG("t -> %.1f", t);
 
             write_float_to_file(s.file, t);
         }
@@ -144,4 +159,6 @@ int main()
     ow_finit();
     free(PIDControl);
     free(sensors);
+
+    log_cleanup();
 }
