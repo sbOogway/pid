@@ -11,7 +11,7 @@ OBJ = $(SRC:.c=.o)
 TARGET = pid
 
 LDLIBS = -lmodbus -lcommon-control
-LDFLAGS = -I/usr/local/lib
+LDFLAGS = -I/usr/local/include -L/usr/local/lib
 
 # Default rule
 all: $(TARGET)
