@@ -16,7 +16,7 @@
 #include "lib/devices/ds18x20.h"
 #include "lib/onewire.h"
 
-int sensors_count = 0;
+char sensors_count = 0;
 int16_t temp_dc;
 uint8_t id[OW_ROMCODE_SIZE];
 
@@ -68,14 +68,11 @@ int main()
     {
         sensors_count++;
 
-        if (DS18X20_find_sensor(&diff, id) == DS18X20_ERROR)
-        {
-            fprintf(stdout, "error in finding sensor\n");
-            fflush(stdout);
-            return -1;
-        }
-        printf("%d\n", sensors_count);
+        DS18X20_find_sensor(&diff, id);
+        // printf("%d\n", sensors_count);
     }
+
+    write_char_to_file(NUMBER_OF_SENSORS_FILE, sensors_count);
 
     sensor *sensors = malloc(sizeof(sensor) * sensors_count);
 
