@@ -97,7 +97,7 @@ int main()
     */
 
     LOG_DEBUG("pgrep " TEMP_CONTROL_PROCESS_NAME " > " TEMP_CONTROL_PID_FILE);
-    int success = system("pgrep " TEMP_CONTROL_PROCESS_NAME " > " TEMP_CONTROL_PID_FILE);
+    int success = system("pgrep -f " TEMP_CONTROL_PROCESS_NAME " > " TEMP_CONTROL_PID_FILE);
     LOG_DEBUG("pgrep temp-control return code -> %d", success);
     pid_t temp_control_pid = get_pid_from_file(TEMP_CONTROL_PID_FILE);
     LOG_DEBUG("temp_control_pid %d", temp_control_pid);
