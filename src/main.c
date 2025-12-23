@@ -10,6 +10,8 @@
 #include <modbus/modbus-rtu.h>
 #include <fcntl.h>
 #include <signal.h>
+#include <sys/timerfd.h>
+#include <sched.h>
 
 #include <common-control/common-control.h>
 
@@ -26,6 +28,7 @@ typedef struct
     char file[32];
 } sensor;
 
+pid_t temp_control_pid;
 char sensors_count = 0;
 sensor *sensors;
 int16_t temp_dc;
@@ -81,6 +84,40 @@ void init_onewire_sensors()
     }
 }
 
+void measure_onewire_sensors()
+{
+    if (DS18X20_start_meas(DS18X20_POWER_EXTERN, NULL) != DS18X20_OK)
+    {
+        LOG_ERROR("error in starting measurement\n");
+        delay_ms(100);
+        return;
+    }
+
+    for (int i = 0; i < sensors_count; i++)
+    {
+        sensor s = sensors[i];
+        if (DS18X20_read_decicelsius(s.uint_id, &temp_dc) != DS18X20_OK)
+        {
+            LOG_ERROR("error in reading sensor %s\n", s.uint_id);
+            delay_ms(100);
+            continue;
+        }
+
+        LOG_INFO("sensor %s TEMP %3d.%01d C", s.id, temp_dc / 10,
+                 temp_dc > 0 ? temp_dc % 10 : -temp_dc % 10);
+        LOG_DEBUG("temp_dc -> %d", temp_dc);
+        float t = temp_dc / 10 + (temp_dc % 10) * 0.1 * sign(temp_dc);
+
+        LOG_DEBUG("t -> %.1f", t);
+
+        write_float_to_file(s.file, t);
+    }
+    kill(temp_control_pid, SIGUSR1);
+
+    LOG_DEBUG("=============================================================");
+}
+
+
 int main()
 {
 
@@ -101,54 +138,57 @@ int main()
     int success = system("pgrep -f " TEMP_CONTROL_PROCESS_NAME
                          " > " TEMP_CONTROL_PID_FILE);
     LOG_DEBUG("pgrep temp-control return code -> %d", success);
-    pid_t temp_control_pid = get_pid_from_file(TEMP_CONTROL_PID_FILE);
+    temp_control_pid = get_pid_from_file(TEMP_CONTROL_PID_FILE);
     LOG_DEBUG("temp_control_pid %d", temp_control_pid);
     kill(temp_control_pid, SIGUSR1);
 
     struct timespec timer;
     clock_gettime(CLOCK_MONOTONIC, &timer);
-    PIDControl *PIDControl = malloc(sizeof(PIDControl));
 
-    while (1)
+    LOG_DEBUG("monotonic clock: sec %d nanosec %d", timer.tv_sec,
+              timer.tv_nsec);
+
+    struct sched_param param;
+    param.sched_priority = 99;
+
+    if (sched_setscheduler(0, SCHED_FIFO, &param) == -1)
     {
-
-        if (DS18X20_start_meas(DS18X20_POWER_EXTERN, NULL) != DS18X20_OK)
-        {
-            LOG_ERROR("error in starting measurement\n");
-            // fflush(stdout);
-            delay_ms(100);
-            break;
-        }
-
-        for (int i = 0; i < sensors_count; i++)
-        {
-            sensor s = sensors[i];
-            if (DS18X20_read_decicelsius(s.uint_id, &temp_dc) != DS18X20_OK)
-            {
-
-                LOG_ERROR("error in reading sensor %s\n", s.uint_id);
-                // fflush(stdout);
-                delay_ms(100);
-                continue;
-            }
-            /* Copied from my MCU code, so no float point */
-
-            LOG_INFO("sensor %s TEMP %3d.%01d C", s.id, temp_dc / 10,
-                     temp_dc > 0 ? temp_dc % 10 : -temp_dc % 10);
-            // fflush(stdout);
-
-            LOG_DEBUG("temp_dc -> %d", temp_dc);
-            float t = temp_dc / 10 + (temp_dc % 10) * 0.1 * sign(temp_dc);
-
-            LOG_DEBUG("t -> %.1f", t);
-
-            write_float_to_file(s.file, t);
-
-            kill(temp_control_pid, SIGUSR1);
-        }
-        delay_ms(3000);
+        LOG_FATAL("sched_setscheduler failed (run as sudo)");
     }
 
+    int fd_timer = timerfd_create(CLOCK_MONOTONIC, 0);
+
+    if (fd_timer == -1)
+    {
+        LOG_FATAL("failed to create timer_fd");
+    }
+
+    struct itimerspec its;
+    // it_value is the time for the first expiration
+    its.it_value.tv_sec = 3;
+    its.it_value.tv_nsec = 0;
+    // it_interval is the period for subsequent expirations
+    its.it_interval.tv_sec = 3;
+    its.it_interval.tv_nsec = 0;
+
+    if (timerfd_settime(fd_timer, 0, &its, NULL) == -1)
+    {
+        LOG_FATAL("failed to set up timer_fd");
+    }
+
+    uint64_t missed;
+    while (1)
+    {
+        ssize_t s = read(fd_timer, &missed, sizeof(missed));
+        if (s != sizeof(missed))
+        {
+            continue;
+        }
+
+        measure_onewire_sensors();
+    }
+
+    PIDControl *PIDControl = malloc(sizeof(PIDControl));
     PIDInit(PIDControl, 1.0, 1.0, 1.0, 5.0, 1.0, 5.0, AUTOMATIC, DIRECT);
 
     usleep(1);
