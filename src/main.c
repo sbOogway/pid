@@ -1,4 +1,5 @@
-// entry point for the pid controller, temperature sensor and modbus communication
+// entry point for the pid controller, temperature sensor and modbus
+// communication
 
 // author: Mattia Papaccioli mattiapapaccioli@gmail.com
 
@@ -70,7 +71,8 @@ void init_onewire_sensors()
         {
             s.uint_id[i] = id[i];
         }
-        sprintf(s.id, "%02hx%02hx%02hx%02hx%02hx%02hx%02hx%02hx", id[0], id[1], id[2], id[3], id[4], id[5], id[6], id[7]);
+        sprintf(s.id, "%02hx%02hx%02hx%02hx%02hx%02hx%02hx%02hx", id[0], id[1],
+                id[2], id[3], id[4], id[5], id[6], id[7]);
         s.temperature = 0;
         sprintf(s.file, CURRENT_TEMPERATURE_FILE "/s%d", i);
         LOG_INFO("sensor %d id %s", i, s.id);
@@ -86,7 +88,6 @@ int main()
     log_set_level(LOG_DEBUG);
     log_set_output(LOG_OUTPUT_CONSOLE);
 
-
     ow_init(SERIAL_PORT);
 
     init_onewire_sensors();
@@ -97,12 +98,12 @@ int main()
     */
 
     LOG_DEBUG("pgrep " TEMP_CONTROL_PROCESS_NAME " > " TEMP_CONTROL_PID_FILE);
-    int success = system("pgrep -f " TEMP_CONTROL_PROCESS_NAME " > " TEMP_CONTROL_PID_FILE);
+    int success = system("pgrep -f " TEMP_CONTROL_PROCESS_NAME
+                         " > " TEMP_CONTROL_PID_FILE);
     LOG_DEBUG("pgrep temp-control return code -> %d", success);
     pid_t temp_control_pid = get_pid_from_file(TEMP_CONTROL_PID_FILE);
     LOG_DEBUG("temp_control_pid %d", temp_control_pid);
     kill(temp_control_pid, SIGUSR1);
-
 
     struct timespec timer;
     clock_gettime(CLOCK_MONOTONIC, &timer);
@@ -132,7 +133,8 @@ int main()
             }
             /* Copied from my MCU code, so no float point */
 
-            LOG_INFO("sensor %s TEMP %3d.%01d C", s.id, temp_dc / 10, temp_dc > 0 ? temp_dc % 10 : -temp_dc % 10);
+            LOG_INFO("sensor %s TEMP %3d.%01d C", s.id, temp_dc / 10,
+                     temp_dc > 0 ? temp_dc % 10 : -temp_dc % 10);
             // fflush(stdout);
 
             LOG_DEBUG("temp_dc -> %d", temp_dc);
