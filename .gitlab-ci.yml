@@ -1,0 +1,23 @@
+stages:
+  - format
+  - build
+
+format-check:
+  stage: format
+  image: ubuntu:latest
+  before_script:
+    - apt-get update -y
+    - apt-get install -y clang-format
+  script:
+    - find src/ -name "*.c" -o -name "*.h" | xargs clang-format --dry-run --Werror
+  allow_failure: false
+
+build:
+  stage: build
+  image: gcc:latest
+  script:
+    - make
+  artifacts:
+    paths:
+      - pid
+  allow_failure: false
