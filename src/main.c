@@ -14,6 +14,7 @@
 #include <sched.h>
 
 #include <common-control/common-control.h>
+#include <common-control/config.h>
 
 #include "lib/pid_controller.h"
 #include "lib/devices/ACS310-03E-02A1-4.h"
@@ -30,9 +31,20 @@ typedef struct
 
 pid_t temp_control_pid;
 char sensors_count = 0;
+float current_temperature_avg = 0;
+float target_temperature;
 sensor *sensors;
 int16_t temp_dc;
 uint8_t id[OW_ROMCODE_SIZE];
+PIDControl * pid_control;
+
+
+
+void update_target_temperature() {
+    target_temperature = get_float_from_file(TARGET_TEMPERATURE_FILE);
+    PIDSetpointSet(pid_control, target_temperature);
+    LOG_DEBUG("updating pid target_temperature", target_temperature);
+}
 
 char *get_type_by_id(uint8_t id)
 {
@@ -93,6 +105,8 @@ void measure_onewire_sensors()
         return;
     }
 
+    current_temperature_avg = 0;
+
     for (int i = 0; i < sensors_count; i++)
     {
         sensor s = sensors[i];
@@ -108,11 +122,15 @@ void measure_onewire_sensors()
         LOG_DEBUG("temp_dc -> %d", temp_dc);
         float t = temp_dc / 10 + (temp_dc % 10) * 0.1 * sign(temp_dc);
 
+        current_temperature_avg += t;
+
         LOG_DEBUG("t -> %.1f", t);
 
         write_float_to_file(s.file, t);
     }
     kill(temp_control_pid, SIGUSR1);
+
+    current_temperature_avg /= sensors_count;
 
     LOG_DEBUG("=============================================================");
 }
@@ -127,7 +145,21 @@ int main()
 
     ow_init(SERIAL_PORT);
 
+    // target_temperature = get_float_from_file(TARGET_TEMPERATURE_FILE);
+
+    pid_control = malloc(sizeof(PIDControl));
+    PIDInit(pid_control, 1.0, 1.0, .0, SAMPLE_TIME, MIN_TEMP, MAX_TEMP, AUTOMATIC, DIRECT);
+
+    update_target_temperature();
+
+    // signal(SIGUSR1, update_target_temperature);
+
     init_onewire_sensors();
+
+
+    
+
+
 
     /*
     now that we inited the sensors and wrote the appropriate files
@@ -165,10 +197,10 @@ int main()
 
     struct itimerspec its;
     // it_value is the time for the first expiration
-    its.it_value.tv_sec = 3;
+    its.it_value.tv_sec = SAMPLE_TIME;
     its.it_value.tv_nsec = 0;
     // it_interval is the period for subsequent expirations
-    its.it_interval.tv_sec = 3;
+    its.it_interval.tv_sec = SAMPLE_TIME;
     its.it_interval.tv_nsec = 0;
 
     if (timerfd_settime(fd_timer, 0, &its, NULL) == -1)
@@ -186,17 +218,22 @@ int main()
         }
 
         measure_onewire_sensors();
+        update_target_temperature();
+        PIDInputSet(pid_control, current_temperature_avg);
+        PIDCompute(pid_control);
+
+        float pid_output = PIDOutputGet(pid_control);
+
+
     }
 
-    PIDControl *PIDControl = malloc(sizeof(PIDControl));
-    PIDInit(PIDControl, 1.0, 1.0, 1.0, 5.0, 1.0, 5.0, AUTOMATIC, DIRECT);
+    
 
-    usleep(1);
 
-    printf("%f\n", PIDControl->sampleTime);
+    printf("%f\n", pid_control->sampleTime);
 
     ow_finit();
-    free(PIDControl);
+    free(pid_control);
     free(sensors);
 
     log_cleanup();
