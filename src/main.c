@@ -17,7 +17,7 @@
 #include <common-control/config.h>
 
 #include "lib/pid_controller.h"
-#include "lib/devices/ACS310-03E-02A1-4.h"
+#include "lib/devices/acs_310_modbus.h"
 #include "lib/devices/ds18x20.h"
 #include "lib/onewire.h"
 
@@ -138,28 +138,23 @@ void measure_onewire_sensors()
 
 int main()
 {
-
+    modbus_t *ctx = get_client();
     log_init();
     log_set_level(LOG_DEBUG);
     log_set_output(LOG_OUTPUT_CONSOLE);
 
-    ow_init(SERIAL_PORT);
+    ow_init(SERIAL_PORT_SENSORS);
 
     // target_temperature = get_float_from_file(TARGET_TEMPERATURE_FILE);
 
     pid_control = malloc(sizeof(PIDControl));
-    PIDInit(pid_control, 1.0, 1.0, .0, SAMPLE_TIME, MIN_TEMP, MAX_TEMP, AUTOMATIC, DIRECT);
+    PIDInit(pid_control, KP, KI, KD, SAMPLE_TIME, MIN_OUTPUT, MAX_OUTPUT, AUTOMATIC, DIRECT);
 
     update_target_temperature();
 
     // signal(SIGUSR1, update_target_temperature);
 
     init_onewire_sensors();
-
-
-    
-
-
 
     /*
     now that we inited the sensors and wrote the appropriate files
@@ -207,6 +202,8 @@ int main()
     {
         LOG_FATAL("failed to set up timer_fd");
     }
+    
+    start_inverter(ctx);
 
     uint64_t missed;
     while (1)
@@ -224,6 +221,7 @@ int main()
 
         float pid_output = PIDOutputGet(pid_control);
 
+        set_reference_percentage(ctx, pid_output);
 
     }
 
@@ -231,6 +229,11 @@ int main()
 
 
     printf("%f\n", pid_control->sampleTime);
+
+    stop_inverter(ctx);
+
+    modbus_close(ctx);
+    modbus_free(ctx);
 
     ow_finit();
     free(pid_control);

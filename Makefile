@@ -1,7 +1,7 @@
 # Compiler
 CC = cc
 # Compiler flags
-CFLAGS = -Wall -g
+CFLAGS = -Wall -g -O2
 # Source files
 # SRC = main.c file1.c file2.c
 SRC = $(wildcard src/*.c src/lib/*.c src/lib/devices/*.c)
